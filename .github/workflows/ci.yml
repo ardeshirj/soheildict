@@ -1,0 +1,74 @@
+# On every push and pull request: no book files in git, then gofmt, go vet and the tests (make check), then the
+# dictionaries built from their pinned sources (make dictionaries: each source checked against its sha256). On a
+# pushed version tag (vX.Y.Z), once both pass, the release job: the dictionaries built again with the tag's version,
+# packed (make dist) and attached to the GitHub Release with their sha256 and dictionaries.json, its notes the
+# version's entry in CHANGELOG.md. The dictionaries are never committed: they live only on the Releases page.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run; a tag's run, which makes the release, is never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  no-book-files:
+    # .gitignore keeps books and built files out, but not a forced add or a renamed folder: this repository is public.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: No books, sources or built dictionaries are committed
+        run: |
+          found=$(git ls-files | grep -Ei '^out/|\.(epub|pdf|ifo|idx|syn|dz|bz2|jsonl|zip)$' || true)
+          if [ -n "$found" ]; then
+            echo "Books, sources and dictionaries must not be committed (CLAUDE.md):"
+            echo "$found"
+            exit 1
+          fi
+
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: gofmt, go vet, the tests
+        run: make check
+      - name: The sources, checked against their pins
+        uses: actions/cache@v4
+        with:
+          path: out/src
+          key: sources-${{ hashFiles('sources.yaml') }}
+      - name: The dictionaries
+        run: make dictionaries
+
+  release:
+    # On a version tag only, after the checks: the dictionaries with the tag's version, then the GitHub Release.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [no-book-files, check]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # git describe: the tag's version in each .ifo
+      - uses: actions/cache@v4
+        with:
+          path: out/src
+          key: sources-${{ hashFiles('sources.yaml') }}
+      - name: The dictionaries and the release's files
+        run: |
+          make dictionaries
+          make dist V="${GITHUB_REF_NAME#v}"
+          cat out/dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - name: The GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release github "${GITHUB_REF_NAME#v}"

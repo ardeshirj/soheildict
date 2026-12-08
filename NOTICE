@@ -1,0 +1,16 @@
+SoheilDict
+Copyright 2026 Ardeshir Javaherchi
+
+The code is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The dictionaries SoheilDict makes are not covered by this license: each carries its source's licence and credit, in
+its .ifo and its README.txt, and they are listed in README.md ("Sources"):
+
+- soheildict-en-en: Open English WordNet 2025 (https://github.com/globalwordnet/english-wordnet), CC BY 4.0, based on
+  Princeton WordNet 3.0 (Copyright 2006 Princeton University, the WordNet 3.0 licence).
+- soheildict-fa-en: the English Wiktionary's Persian entries (https://en.wiktionary.org), CC BY-SA 4.0, as
+  wiktextract extracted them (https://kaikki.org).
+- soheildict-fa-fa: the Persian Wiktionary (https://fa.wiktionary.org), CC BY-SA 4.0.
+
+It uses go-dictzip (https://github.com/ianlewis/go-dictzip), Copyright 2024 Ian Lewis, licensed under the Apache
+License, Version 2.0, and yaml.v3 (https://gopkg.in/yaml.v3), licensed under the MIT and Apache 2.0 licenses.

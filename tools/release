@@ -1,0 +1,56 @@
+#!/bin/sh
+# Versions and tags, after rtlbook's tools/release (and FarsiEPUB's scripts/release): SoheilDict's version is only its
+# tag (the build writes it into each dictionary's .ifo), so there is no bump.
+#   tools/release tag X.Y.Z ["note"]  (make tag V=X.Y.Z NOTE="…")  tags this commit vX.Y.Z
+#   tools/release github [X.Y.Z]      (make github-release V=X.Y.Z) a GitHub Release for a pushed tag: its notes the
+#                                     version's entry in CHANGELOG.md, its files out/dist (make dist V=X.Y.Z). CI's
+#                                     release job (.github/workflows/ci.yml) runs it on each pushed vX.Y.Z tag.
+# tag checks first: on main, nothing uncommitted, no such tag yet, newer than the last one, something new since it.
+# Its message is the note and the commits since the last tag. It doesn't push: push main first and let CI pass, then
+# git push origin vX.Y.Z. When to raise which number, and the version history: CHANGELOG.md.
+set -e
+cd "$(dirname "$0")/.."
+usage() { echo "usage: tools/release tag X.Y.Z [note] | github X.Y.Z" >&2; exit 2; }
+
+case "$1" in
+tag)
+  [ $# -ge 2 ] && [ $# -le 3 ] || usage
+  v=${2#v}
+  t="v$v"
+  echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Version: X.Y.Z, e.g. 0.1.0" >&2; exit 2; }
+  [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "Tag on main." >&2; exit 1; }
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
+  if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then
+    echo "$t exists already (on $(git rev-list -n 1 --abbrev-commit "$t")). Pick the next version." >&2
+    exit 1
+  fi
+  last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+  if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "$last" "$t" | sort -V | tail -1)" != "$t" ]; then
+    echo "$t isn't newer than $last." >&2
+    exit 1
+  fi
+  if [ -n "$last" ] && [ "$(git rev-list -n 1 "$last")" = "$(git rev-parse HEAD)" ]; then
+    echo "Nothing new since $last." >&2
+    exit 1
+  fi
+  grep -q "^## $v " CHANGELOG.md || echo "Note: CHANGELOG.md has no entry for $v yet (the release's notes come from it)." >&2
+  {
+    echo "SoheilDict $v"
+    echo
+    if [ -n "$3" ]; then echo "$3"; echo; fi
+    if [ -n "$last" ]; then echo "Since $last:"; git log --format='- %s' "$last..HEAD"; fi
+  } | git tag -a "$t" -F -
+  echo "Tagged $t on $(git rev-parse --short HEAD). Check it with git show $t; once main is pushed and CI passed: git push origin $t"
+  echo "CI then builds the dictionaries and makes the GitHub Release (by hand, if that fails: make dist V=$v; make github-release V=$v)"
+  ;;
+github)
+  [ $# -eq 2 ] || usage
+  v=${2#v}
+  # The version's section: the lines after its "## X.Y.Z (date)" heading, up to the next heading
+  notes=$(awk -v h="## $v (" 'index($0, h) == 1 {on = 1; next} on && /^## / {exit} on' CHANGELOG.md)
+  [ -n "$(printf '%s' "$notes" | tr -d '[:space:]')" ] || { echo "No entry for $v in CHANGELOG.md." >&2; exit 1; }
+  grep -q "\"version\": \"$v\"" out/dist/dictionaries.json 2>/dev/null || { echo "out/dist is not $v's: make dist V=$v" >&2; exit 1; }
+  printf '%s\n' "$notes" | gh release create "v$v" --verify-tag --title "SoheilDict $v" --notes-file - out/dist/*
+  ;;
+*) usage ;;
+esac
