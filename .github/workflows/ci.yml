@@ -22,12 +22,12 @@ concurrency:
 
 jobs:
   no-book-files:
-    name: No books or built files in git
+    name: No books in git
     # .gitignore keeps books and built files out, but not a forced add or a renamed folder: this repository is public.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: No books, sources or built dictionaries are committed
+      - name: Check
         run: |
           found=$(git ls-files | grep -Ei '^out/|\.(epub|pdf|ifo|idx|syn|dz|bz2|jsonl|zip)$' || true)
           if [ -n "$found" ]; then
@@ -37,24 +37,24 @@ jobs:
           fi
 
   build:
-    name: Test, build and pack the dictionaries
+    name: Build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # git describe: the version in each .ifo and the artifact's name
-      - name: Test (gofmt, go vet, go test)
+      - name: Test
         run: make check
-      - name: Key the sources cache by the pinned files and their sha256
+      - name: Cache key
         id: pins
         run: echo "key=sources-$(grep -E '^ +(file|sha256):' sources.yaml | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - name: Restore the sources downloaded before
+      - name: Restore sources
         uses: actions/cache@v6
         with:
           path: out/src
           key: ${{ steps.pins.outputs.key }}
           restore-keys: sources- # an older set: only the sources changed since are downloaded
-      - name: Drop sources no longer pinned
+      - name: Prune sources
         run: |
           mkdir -p out/src
           pinned=$(sed -n 's/^ *file: *//p' sources.yaml)
@@ -62,9 +62,9 @@ jobs:
             [ -e "$f" ] || continue
             echo "$pinned" | grep -qxF "$(basename "$f")" || { echo "dropping $f"; rm -f "$f"; }
           done
-      - name: Build the dictionaries (fetch the sources, check their sha256)
+      - name: Build dictionaries
         run: make dictionaries
-      - name: Pack them as a release (on a tag, with its version and the sources archive)
+      - name: Pack
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             v=${GITHUB_REF_NAME#v}
@@ -82,7 +82,7 @@ jobs:
             echo "|---|---|---|---|---|"
             jq -r '.dictionaries[] | "| \(.name) | \(.headwords) | \(.forms) | \((.size / 1e5 | round) / 10) MB | `\(.sha256[:12])` |"' out/dist/dictionaries.json
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep the packed files, to try before tagging (and for the release job)
+      - name: Upload
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT }}
@@ -90,7 +90,7 @@ jobs:
           retention-days: 14
 
   release:
-    name: Publish the GitHub Release
+    name: Release
     # On a version tag only, once the other jobs pass: the files the build job packed, published as they are.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [no-book-files, build]
@@ -99,12 +99,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5 # tools/release and CHANGELOG.md, the release's notes
-      - name: Fetch the packed files from the build job
+      - name: Download
         uses: actions/download-artifact@v8
         with:
           name: soheildict-${{ github.ref_name }}
           path: out/dist/
-      - name: Publish them, with the version's CHANGELOG entry as notes
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
