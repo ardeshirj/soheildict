@@ -1,0 +1,64 @@
+# What SoheilDict's dictionaries are made from, and what each dictionary is.
+#
+# sources: the free sources, each pinned by its version or dump date and the sha256 of the file. `make fetch` downloads
+# them into out/src and checks them: a file that differs stops the build. A new version is taken on purpose: change
+# its url, date and sha256 here, rebuild, compare (make coverage), and note it in CHANGELOG.md.
+#
+# dictionaries: each made from one source, with its licence and credit (in its .ifo and its README.txt). Articles
+# made from a CC BY-SA source are shared under the same licence.
+
+sources:
+  oewn:
+    name: Open English WordNet
+    version: 2025 edition
+    url: https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025-json.zip
+    file: oewn-2025-json.zip
+    sha256: 7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51
+  kaikki:
+    name: the English Wiktionary's Persian entries, as wiktextract extracted them (kaikki.org)
+    # kaikki.org keeps only its latest extraction at this address: when it changes, the sha256 no longer matches.
+    version: kaikki.org's extraction, fetched 2026-12-07 (Last-Modified 2026-10-30)
+    url: https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl
+    file: kaikki-Persian.jsonl
+    sha256: c5fda57f5593fc256570a5e146c4ac5b6b239906aae781eca1d02b2022a03482
+  fawiktionary:
+    name: the Persian Wiktionary
+    version: dump of 2026-12-01
+    url: https://dumps.wikimedia.org/fawiktionary/20261201/fawiktionary-20261201-pages-articles.xml.bz2
+    file: fawiktionary-20261201-pages-articles.xml.bz2
+    sha256: 0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c
+
+dictionaries:
+  - name: soheildict-en-en
+    source: oewn
+    title: "SoheilDict English (Open English WordNet 2025)"
+    lang: en-en
+    license: CC BY 4.0, and the WordNet 3.0 licence for Princeton WordNet's part
+    credit: >-
+      Open English WordNet 2025 (github.com/globalwordnet/english-wordnet), John P. McCrae and the Open English
+      WordNet contributors, CC BY 4.0; based on Princeton WordNet 3.0, Copyright 2006 Princeton University
+    website: https://en-word.net/
+
+  - name: soheildict-fa-en
+    source: kaikki
+    title: "SoheilDict Persian–English (English Wiktionary)"
+    lang: fa-en
+    license: CC BY-SA 4.0
+    credit: >-
+      The English Wiktionary's contributors (en.wiktionary.org), CC BY-SA 4.0; extracted by wiktextract (Tatu
+      Ylonen, "Wiktextract: Wiktionary as Machine-Readable Structured Data", LREC 2022; kaikki.org)
+    website: https://en.wiktionary.org/wiki/Category:Persian_language
+
+  - name: soheildict-fa-fa
+    source: fawiktionary
+    title: "SoheilDict Persian (Persian Wiktionary)"
+    lang: fa-fa
+    license: CC BY-SA 4.0
+    credit: >-
+      The Persian Wiktionary's contributors (fa.wiktionary.org), CC BY-SA 4.0, including the terms approved by the
+      Academy of Persian Language and Literature that they entered
+    website: https://fa.wiktionary.org/
+    # Entries naming Moein's dictionary as their source (a third of the Persian Wiktionary, its common words) are left
+    # out until the maintainer decides (README.md, "Sources"); true puts them in. Entries naming Dehkhoda or Amid are
+    # always left out.
+    moein: false
