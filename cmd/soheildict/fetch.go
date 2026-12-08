@@ -43,7 +43,13 @@ func fetch(args []string) error {
 }
 
 func download(url, path string) error {
-	resp, err := http.Get(url)
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return err
+	}
+	// Wikimedia refuses Go's default User-Agent (403): name the client and where it lives
+	req.Header.Set("User-Agent", "soheildict (https://github.com/ardeshirj/soheildict)")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}
