@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -108,11 +109,11 @@ func dist(args []string) error {
 // sourcesArchive is the release asset holding the release's sources as sources.yaml pinned them, so a release can be
 // made again once its sources are gone from where they came from (Wikimedia keeps a dump some weeks, kaikki.org only
 // its latest extraction): fetch takes a source from it when its own address fails.
-const sourcesArchive = "soheildict-sources.tar"
+const sourcesArchive = "soheildict-sources.tar.gz"
 
 // packSources writes the sources archive: SOURCES.txt (each source's version, address, licence by dictionary, sha256),
-// then each source file the dictionaries are made from, as fetched (already compressed: the tar is not), and its
-// .sha256.
+// then each source file the dictionaries are made from, as fetched, gzipped (kaikki.org's are plain JSON: a GitHub
+// release asset is at most 2 GiB), and its .sha256.
 func packSources(c *Config, path, version string) error {
 	var names []string
 	for _, d := range c.Dictionaries {
@@ -134,7 +135,8 @@ func packSources(c *Config, path, version string) error {
 		return err
 	}
 	defer f.Close()
-	t := tar.NewWriter(f)
+	gz := gzip.NewWriter(f)
+	t := tar.NewWriter(gz)
 	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err := t.WriteHeader(&tar.Header{Name: "SOURCES.txt", Mode: 0o644, Size: int64(len(list)), ModTime: when}); err != nil {
 		return err
@@ -163,6 +165,9 @@ func packSources(c *Config, path, version string) error {
 		}
 	}
 	if err := t.Close(); err != nil {
+		return err
+	}
+	if err := gz.Close(); err != nil {
 		return err
 	}
 	h, err := sum(path)

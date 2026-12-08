@@ -26,9 +26,9 @@ dictionaries: fetch ## The dictionaries into out/dict/NAME/ (StarDict); MOEIN=1 
 	$(RUN) build -version $(VERSION) -date "$(DATE)" $(if $(MOEIN),-moein)
 
 coverage: DOCKER_ARGS = -v "$(BOOKS)":/books:ro
-coverage: ## How much of FarsiEPUB's books each Farsi dictionary finds, numbers only (BOOKS=a folder of NAME/NAME.epub)
+coverage: ## How much of FarsiEPUB's books each Farsi dictionary finds, numbers only (BOOKS=a folder of NAME/NAME.epub; EN=1: English books, en-en)
 	@test -n "$(BOOK_FILES)" || { echo "No books in $(BOOKS): BOOKS=..."; exit 1; }
-	$(RUN) coverage $(patsubst $(BOOKS)/%,/books/%,$(BOOK_FILES))
+	$(RUN) coverage $(if $(EN),-lang en) $(patsubst $(BOOKS)/%,/books/%,$(BOOK_FILES))
 
 lookup: ## A word in a dictionary, as a reader finds it: make lookup D=fa-en W="..."
 	$(RUN) lookup out/dict/soheildict-$(D)/soheildict-$(D).ifo $(W)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -102,7 +103,11 @@ func fromArchive(url, file, path string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: %s", url, resp.Status)
 	}
-	t := tar.NewReader(resp.Body)
+	gz, err := gzip.NewReader(resp.Body)
+	if err != nil {
+		return err
+	}
+	t := tar.NewReader(gz)
 	for {
 		h, err := t.Next()
 		if err == io.EOF {

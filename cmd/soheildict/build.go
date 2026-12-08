@@ -67,6 +67,8 @@ func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
 	}
 	byKey := map[string]*merged{}
 	var order []string
+	firstHas := map[string]bool{}        // with d.Fill: the headwords the first source gives
+	formsOnly := false                   // with d.Fill, from the second source on: a word the first has takes only its forms
 	left := map[string]map[string]bool{} // why -> headwords left out
 	leave := func(why, w string) {
 		if left[why] == nil {
@@ -88,6 +90,11 @@ func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
 			return
 		}
 		m := byKey[k]
+		if formsOnly && firstHas[k] {
+			m.forms = append(m.forms, strings.TrimSpace(e.Word))
+			m.forms = append(m.forms, e.Forms...)
+			return
+		}
 		if m == nil {
 			m = &merged{}
 			byKey[k] = m
@@ -99,9 +106,15 @@ func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
 		m.forms = append(m.forms, e.Forms...)
 	}
 	var from []string
-	for _, n := range d.Sources {
+	for i, n := range d.Sources {
 		s := c.Sources[n]
 		path := filepath.Join(*srcDir, s.File)
+		if d.Fill && i == 1 {
+			for _, k := range order {
+				firstHas[k] = true
+			}
+			formsOnly = true
+		}
 		from = append(from, s.Name+", "+s.Version)
 		// each meaning names its source, and the work the source took it from when it says (the Academy)
 		label := s.Label[glossLang]

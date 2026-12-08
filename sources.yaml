@@ -4,8 +4,8 @@
 # them into out/src and checks them: a file that differs stops the build. A new version is taken on purpose: change
 # its url, date and sha256 here, rebuild, compare (make coverage), and note it in CHANGELOG.md.
 #
-# dictionaries: each made from one source, with its licence and credit (in its .ifo and its README.txt). Articles
-# made from a CC BY-SA source are shared under the same licence.
+# dictionaries: each made from its sources, in order, with its licence and credit (in its .ifo and its README.txt).
+# Articles made from a CC BY-SA source are shared under the same licence.
 
 sources:
   oewn:
@@ -40,13 +40,17 @@ sources:
 
 dictionaries:
   - name: soheildict-en-en
-    sources: [oewn]
-    title: "SoheilDict English (Open English WordNet 2025)"
+    sources: [oewn, wikidata]
+    # Open English WordNet's articles where it has the word; Wikidata's English lexemes for the words it lacks
+    # (function words, inflected forms), and their forms for every word.
+    fill: true
+    title: "SoheilDict English (Open English WordNet, Wikidata)"
     lang: en-en
-    license: CC BY 4.0, and the WordNet 3.0 licence for Princeton WordNet's part
+    license: CC BY 4.0, and the WordNet 3.0 licence for Princeton WordNet's part (Wikidata's part is CC0)
     credit: >-
       Open English WordNet 2025 (github.com/globalwordnet/english-wordnet), John P. McCrae and the Open English
-      WordNet contributors, CC BY 4.0; based on Princeton WordNet 3.0, Copyright 2006 Princeton University
+      WordNet contributors, CC BY 4.0, based on Princeton WordNet 3.0, Copyright 2006 Princeton University;
+      Wikidata's lexemes (wikidata.org), CC0
     website: https://en-word.net/
 
   - name: soheildict-fa-en

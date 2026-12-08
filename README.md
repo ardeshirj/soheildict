@@ -1,6 +1,6 @@
 # SoheilDict
 
-Open Farsi and English dictionaries, made so Farsi words are actually found, released as plain StarDict files any
+Open Farsi and English dictionaries, made so a book's words are actually found, released as plain StarDict files any
 reader can use (KOReader, GoldenDict, ShamsaInk).
 
 *Soheil* (سهیل) is Canopus, the bright star of the southern sky in Persian poetry. In code: `soheildict`.
@@ -17,7 +17,7 @@ each [release](https://github.com/ardeshirj/soheildict/releases), one zip per di
 |---|---|---|---|---|---|
 | `soheildict-fa-fa` | Persian, in Persian | CC BY-SA 4.0 | 52,916 | 153,295 | 3.7 MB |
 | `soheildict-fa-en` | Persian, in English | CC BY-SA 4.0 | 27,861 | 163,053 | 1.3 MB |
-| `soheildict-en-en` | English, in English | CC BY 4.0, and the WordNet 3.0 licence | 128,009 | – | 7.9 MB |
+| `soheildict-en-en` | English, in English | CC BY 4.0, and the WordNet 3.0 licence | 142,169 | 47,854 | 8.7 MB |
 
 **Each dictionary's sources,** in the order their meanings appear in an article:
 
@@ -27,7 +27,12 @@ each [release](https://github.com/ardeshirj/soheildict/releases), one zip per di
 - **`soheildict-fa-en`:** the [English Wiktionary](https://en.wiktionary.org/)'s Persian entries, as
   [wiktextract](https://github.com/tatuylonen/wiktextract) extracted them (kaikki.org, 2026-10-30), then Wikidata's
   lexemes, their English glosses (dump of 2026-12-02).
-- **`soheildict-en-en`:** [Open English WordNet](https://en-word.net/), 2025 edition.
+- **`soheildict-en-en`:** [Open English WordNet](https://en-word.net/) (2025 edition), then Wikidata's lexemes,
+  their English glosses (dump of 2026-12-02). A word Open English WordNet has keeps its article; Wikidata gives the
+  words it lacks (function words such as *the*) and its forms for every word (*went* finds *go*).
+
+Every source is pinned in [`sources.yaml`](sources.yaml) (its address, version or dump date, sha256), named in each
+dictionary's `.ifo` and `README.txt`, and archived with each release (below).
 
 Each zip holds a folder with the four StarDict files (`.ifo`, `.idx`, `.syn`, `.dict.dz`) and a `README.txt` of its
 source, licence and credit. Put the folder where your reader keeps dictionaries (KOReader: `koreader/data/dict/`).
@@ -39,8 +44,8 @@ dropped. The form as the source wrote it, when different, is in the `.syn`.
 looks a word up only as written finds کتاب under کتاب‌ها: a noun's plural with ها (with the non-joiner and joined)
 and with the indefinite or ezafe ی; an adjective's comparative and superlative; a verb's past by person with می and
 نمی and without, and the present of verbs in یدن. The sources' own forms of a word (Wiktionary's plurals and other
-spellings, Wikidata's forms) are there too. A reader that takes words apart itself (ShamsaInk, with the `farsi` package below) finds
-more.
+spellings, Wikidata's forms) are there too, in en-en as well. A reader that takes words apart itself (ShamsaInk, with
+the `farsi` package below) finds more.
 
 ### The `.ifo`'s own lines
 
@@ -76,9 +81,10 @@ contract: a reader may style them or pick parts out of them, and they change onl
 Free sources only, each pinned in `sources.yaml` by its version or dump date and sha256; each dictionary's are listed
 above.
 
-- **Wiktionary and Wikidata under the Farsi dictionaries:** Wiktionary has the fuller entries; Wikidata's lexemes
-  (CC0) add the words it lacks and link the languages (one record per word, glossed in many). Open English WordNet
-  for English.
+- **Wikidata under every dictionary:** its lexemes (CC0) add the words the stronger source lacks and link the
+  languages (one record per word, glossed in many). On top: the Wiktionaries for Persian, Open English WordNet for
+  English. The English Wiktionary would find more English words still (below), but makes en-en 49 MB: it waits
+  until its entries are trimmed.
 - **Each article names each meaning's source** (`<p class="source">`).
 - **Left out:** entries copied from Moein's dictionary (Wiktionary entries naming it, Wikidata lexemes citing it or
   the Persian synonyms and antonyms book), until the maintainer decides; entries from Dehkhoda's or Amid's
@@ -108,6 +114,21 @@ headword by chance.
 - **The forms in the `.syn` help a reader that looks words up as written;** taking words apart still finds more.
 - The Wiktionary-only builds reproduce ShamsaInk's experiment 20 (its `NOTES.md`).
 
+## Coverage of English books
+
+The same for six English novels from Project Gutenberg (*Pride and Prejudice*, *Great Expectations*, *Sherlock
+Holmes*, *Moby-Dick*, *Dracula*, *Frankenstein*; `make coverage EN=1 BOOKS=…`), looked up as written, then in lower
+case:
+
+| en-en made from | words found | distinct words found | headwords | zip |
+|---|---|---|---|---|
+| Open English WordNet alone | 54–57% | 61–72% | 128,009 | 7.9 MB |
+| **Open English WordNet, then Wikidata (the dictionary)** | 96.6–98.4% | 86–96% | 142,169 | 8.7 MB |
+| Open English WordNet, the English Wiktionary, Wikidata | 99.0–99.7% | 96–99% | 1,433,615 | 49 MB |
+
+Open English WordNet alone finds half: it has no function words (*the*, *of*, *he*) and no inflected forms; Wikidata
+adds both. The English Wiktionary finds nearly all, at six times the size.
+
 ## The `farsi` package
 
 `github.com/ardeshirj/soheildict/farsi`: Farsi words taken apart for a lookup, with no dependencies and a stable API
@@ -128,7 +149,7 @@ You need [Docker](https://docs.docker.com/get-docker/); everything runs in Go's 
 
 ```bash
 make dictionaries     # the sources into out/src (checked against sources.yaml), the dictionaries into out/dict
-make coverage         # the table above, from FarsiEPUB's books (BOOKS=a folder of NAME/NAME.epub; local only)
+make coverage         # the tables above, from FarsiEPUB's books (BOOKS=a folder of NAME/NAME.epub; local only; EN=1 English books)
 make lookup D=fa-en W="کتاب‌ها"   # a word, as a reader finds it
 make check            # gofmt, go vet, the tests (what CI runs)
 make dist V=0.1.0     # the release's files in out/dist
@@ -138,7 +159,7 @@ make dist V=0.1.0     # the release's files in out/dist
 
 **A release's files:** a zip per dictionary, its `.sha256`, and `dictionaries.json`, which lists each dictionary
 (name, title, languages, licence, credit, source, file, size, sha256, headwords, forms): what FarsiEPUB's own list,
-from which ShamsaInk downloads them, is made from. And `soheildict-sources.tar` (about 620 MB, not in
+from which ShamsaInk downloads them, is made from. And `soheildict-sources.tar.gz` (about 600 MB, not in
 `dictionaries.json`): the sources as pinned, so a release can be made again after Wikimedia and kaikki.org drop them;
 `make fetch` takes a source from the latest release's copy when its own address fails.
 
@@ -173,5 +194,6 @@ artifact holds the zips for two weeks, to try before tagging.
 
 ## Licence
 
-The code: Apache-2.0 (`LICENSE`, `NOTICE`). The dictionaries: each its source's licence (above); those from the
-Wiktionaries are shared under CC BY-SA 4.0, as their sources are (Wikidata's part is CC0).
+The code: Apache-2.0 (`LICENSE`, `NOTICE`). The dictionaries: each its sources' licence (above): the Farsi ones CC
+BY-SA 4.0, as the Wiktionaries are; en-en CC BY 4.0, as Open English WordNet is, with the WordNet 3.0 licence;
+Wikidata's part is CC0. Each source is credited in each dictionary's `.ifo` and `README.txt`.

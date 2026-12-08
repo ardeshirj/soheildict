@@ -38,6 +38,9 @@ type Dictionary struct {
 	Name, Title, Lang, License, Credit, Website string
 	Sources                                     []string
 	Moein                                       bool
+	// Fill: the later sources' meanings only for the words the first source lacks (their forms for every word), so
+	// an article stays the first source's when it has the word.
+	Fill bool
 }
 
 // Leaves reports a dictionary that leaves out entries citing Moein's dictionary (and the synonyms and antonyms
