@@ -14,7 +14,7 @@ whose numbers it reproduces. `README.md` is what it makes and how; `CHANGELOG.md
 
 ## Conventions
 - **Nothing made is committed:** the sources (`out/src`) and the dictionaries (`out/dict`, `out/dist`) stay out of
-  git, and out of R2: the dictionaries are GitHub release assets only. No JSON output of the dictionaries either: the
+  git, and out of R2: the dictionaries are GitHub release assets only, with the sources archive (`soheildict-sources.tar`). No JSON output of the dictionaries either: the
   structure is in the articles' HTML classes (README.md, "Articles"), a contract changed only in a new middle version.
 - **No book text in git:** the coverage check reads FarsiEPUB's books (`~/Github/farsiepub/pipeline/.work/books`,
   read only, mounted read only) and prints numbers only; anything committed has numbers only. `-missing` writes the

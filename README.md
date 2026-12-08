@@ -138,7 +138,12 @@ make dist V=0.1.0     # the release's files in out/dist
 
 **A release's files:** a zip per dictionary, its `.sha256`, and `dictionaries.json`, which lists each dictionary
 (name, title, languages, licence, credit, source, file, size, sha256, headwords, forms): what FarsiEPUB's own list,
-from which ShamsaInk downloads them, is made from.
+from which ShamsaInk downloads them, is made from. And `soheildict-sources.tar` (about 620 MB, not in
+`dictionaries.json`): the sources as pinned, so a release can be made again after Wikimedia and kaikki.org drop them;
+`make fetch` takes a source from the latest release's copy when its own address fails.
+
+**CI** builds and packs the dictionaries on every push: the run's summary lists them (headwords, forms, sizes) and its
+artifact holds the zips for two weeks, to try before tagging.
 
 ### Layout
 

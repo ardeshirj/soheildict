@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/tar"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -11,7 +12,12 @@ import (
 	"slices"
 )
 
-// fetch downloads each source not yet in out/src and checks every one against its sha256.
+// archiveURL is the latest release's sources archive (dist's sourcesArchive): where fetch takes a source from when its
+// own address no longer has it, as sources.yaml pinned it.
+var archiveURL = "https://github.com/ardeshirj/soheildict/releases/latest/download/" + sourcesArchive
+
+// fetch downloads each source not yet in out/src, from its address or else from the latest release's sources
+// archive, and checks every one against its sha256.
 func fetch(args []string) error {
 	c, err := loadConfig(*configPath)
 	if err != nil {
@@ -30,8 +36,17 @@ func fetch(args []string) error {
 		path := filepath.Join(*srcDir, s.File)
 		if _, err := os.Stat(path); err != nil {
 			fmt.Printf("%s: downloading %s\n", n, s.URL)
-			if err := download(s.URL, path); err != nil {
-				return fmt.Errorf("%s: %w", n, err)
+			err := download(s.URL, path)
+			if err == nil {
+				err = check(path, s.SHA256)
+			}
+			if err != nil {
+				// gone, or changed since it was pinned: the copy in the latest release's sources archive
+				os.Remove(path)
+				fmt.Printf("%s: %v; from the latest release's sources, %s\n", n, err, archiveURL)
+				if err2 := fromArchive(archiveURL, s.File, path); err2 != nil {
+					return fmt.Errorf("%s: %w; and from the release: %w", n, err, err2)
+				}
 			}
 		}
 		if err := check(path, s.SHA256); err != nil {
@@ -70,6 +85,49 @@ func download(url, path string) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// fromArchive reads a sources archive from url, as it downloads, and writes the file named file in it to path.
+func fromArchive(url, file, path string) error {
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "soheildict (https://github.com/ardeshirj/soheildict)")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: %s", url, resp.Status)
+	}
+	t := tar.NewReader(resp.Body)
+	for {
+		h, err := t.Next()
+		if err == io.EOF {
+			return fmt.Errorf("%s: no %s in it", url, file)
+		}
+		if err != nil {
+			return err
+		}
+		if h.Name != file {
+			continue
+		}
+		tmp := path + ".part"
+		f, err := os.Create(tmp)
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(f, t); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		return os.Rename(tmp, path)
+	}
 }
 
 func sum(path string) (string, error) {

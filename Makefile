@@ -39,9 +39,9 @@ check: ## What CI runs: gofmt, go vet, the tests
 test: ## The tests
 	$(DOCKER) go test ./...
 
-dist: ## The release's files in out/dist: a zip per dictionary, its .sha256, dictionaries.json (V=X.Y.Z)
+dist: ## The release's files in out/dist: a zip per dictionary, its .sha256, dictionaries.json (V=X.Y.Z; SOURCES=1: the sources archive too)
 	@test -n "$(V)" || { echo "make dist V=X.Y.Z"; exit 1; }
-	$(RUN) dist -version $(V)
+	$(RUN) dist -version $(V) $(if $(SOURCES),-sources)
 
 tag: ## Tag this commit vX.Y.Z (make tag V=0.1.0 NOTE="…"); push it yourself, and CI releases it
 	tools/release tag $(V) "$(NOTE)"

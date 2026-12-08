@@ -11,6 +11,8 @@ released is at the end, under "Versions and releases".
   Each article names each meaning's source; each dictionary has its licence and credit in its `.ifo` and a
   README.txt. Left out: the entries and lexemes naming Moein's dictionary or the synonyms and antonyms book (until the
   maintainer decides), and those naming Dehkhoda's or Amid's.
+- **The sources archive with each release** (`soheildict-sources.tar`): the pinned sources, which `make fetch` falls
+  back to when their own addresses are gone. CI packs the dictionaries on every push, to try before tagging.
 - **Wikidata doubles fa-fa:** 65–72% of FarsiEPUB's books' words found taken apart, against 35–36% from the Persian
   Wiktionary alone (whose build reproduces ShamsaInk's experiment 20). fa-en finds 90–97%.
 - **Farsi words found in more of their forms:** the `farsi` package (normalising, the forms to look a word up by,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"encoding/json"
 	"flag"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,11 +34,13 @@ type Listed struct {
 }
 
 // dist packs each built dictionary for a release, in out/dist: NAME.zip (the folder NAME/ with its StarDict files and
-// a README.txt of its source, licence and credit), NAME.zip.sha256, and dictionaries.json listing them.
+// a README.txt of its source, licence and credit), NAME.zip.sha256, and dictionaries.json listing them. -sources also
+// writes the sources archive (sourcesArchive), a release asset of its own, not listed in dictionaries.json.
 func dist(args []string) error {
 	fs := flag.NewFlagSet("dist", flag.ExitOnError)
 	version := fs.String("version", "", "the release's version, X.Y.Z")
 	out := fs.String("out", "out/dist", "where the release's files go")
+	withSources := fs.Bool("sources", false, "also the sources archive, "+sourcesArchive)
 	fs.Parse(args)
 	if *version == "" {
 		return fmt.Errorf("dist -version X.Y.Z")
@@ -92,7 +96,82 @@ func dist(args []string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(*out, "dictionaries.json"), append(b, '\n'), 0o644)
+	if err := os.WriteFile(filepath.Join(*out, "dictionaries.json"), append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	if *withSources {
+		return packSources(c, filepath.Join(*out, sourcesArchive), *version)
+	}
+	return nil
+}
+
+// sourcesArchive is the release asset holding the release's sources as sources.yaml pinned them, so a release can be
+// made again once its sources are gone from where they came from (Wikimedia keeps a dump some weeks, kaikki.org only
+// its latest extraction): fetch takes a source from it when its own address fails.
+const sourcesArchive = "soheildict-sources.tar"
+
+// packSources writes the sources archive: SOURCES.txt (each source's version, address, licence by dictionary, sha256),
+// then each source file the dictionaries are made from, as fetched (already compressed: the tar is not), and its
+// .sha256.
+func packSources(c *Config, path, version string) error {
+	var names []string
+	for _, d := range c.Dictionaries {
+		for _, n := range d.Sources {
+			if !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+	}
+	slices.Sort(names)
+	list := fmt.Sprintf("The sources of SoheilDict %s's dictionaries (https://github.com/ardeshirj/soheildict), as "+
+		"sources.yaml pinned them: each file unchanged, under its own licence (each dictionary's README.txt).\n", version)
+	for _, n := range names {
+		s := c.Sources[n]
+		list += fmt.Sprintf("\n%s: %s\n  %s, %s\n  sha256 %s\n", s.File, s.Name, s.Version, s.URL, s.SHA256)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	t := tar.NewWriter(f)
+	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := t.WriteHeader(&tar.Header{Name: "SOURCES.txt", Mode: 0o644, Size: int64(len(list)), ModTime: when}); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(t, list); err != nil {
+		return err
+	}
+	for _, n := range names {
+		s := c.Sources[n]
+		src := filepath.Join(*srcDir, s.File)
+		if err := check(src, s.SHA256); err != nil {
+			return fmt.Errorf("%s: %w", n, err)
+		}
+		r, err := os.Open(src)
+		if err != nil {
+			return err
+		}
+		st, _ := r.Stat()
+		err = t.WriteHeader(&tar.Header{Name: s.File, Mode: 0o644, Size: st.Size(), ModTime: when})
+		if err == nil {
+			_, err = io.Copy(t, r)
+		}
+		r.Close()
+		if err != nil {
+			return err
+		}
+	}
+	if err := t.Close(); err != nil {
+		return err
+	}
+	h, err := sum(path)
+	if err != nil {
+		return err
+	}
+	st, _ := os.Stat(path)
+	fmt.Printf("%s: %.0f MB, sha256 %s\n", sourcesArchive, float64(st.Size())/1e6, h)
+	return os.WriteFile(path+".sha256", []byte(h+"  "+sourcesArchive+"\n"), 0o644)
 }
 
 // pack writes a zip of a dictionary's folder, the same bytes every time (fixed dates, a fixed order).

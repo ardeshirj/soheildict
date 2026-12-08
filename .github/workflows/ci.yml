@@ -1,8 +1,10 @@
 # On every push and pull request: no book files in git, then gofmt, go vet and the tests (make check), then the
-# dictionaries built from their pinned sources (make dictionaries: each source checked against its sha256). On a
-# pushed version tag (vX.Y.Z), once both pass, the release job: the dictionaries built again with the tag's version,
-# packed (make dist) and attached to the GitHub Release with their sha256 and dictionaries.json, its notes the
-# version's entry in CHANGELOG.md. The dictionaries are never committed: they live only on the Releases page.
+# dictionaries built from their pinned sources (make dictionaries: each source checked against its sha256), packed as a
+# release would pack them: the run's summary lists them (headwords, forms, sizes) and its artifact holds them for two
+# weeks, to try before tagging. On a pushed version tag (vX.Y.Z), once both pass, the release job: the dictionaries
+# built again with the tag's version, packed with the sources archive (make dist SOURCES=1) and attached to the GitHub
+# Release with their sha256 and dictionaries.json, its notes the version's entry in CHANGELOG.md. The dictionaries are
+# never committed: they live only on the Releases page.
 name: CI
 
 on:
@@ -38,6 +40,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # git describe: the version in each .ifo and the preview's name
       - name: gofmt, go vet, the tests
         run: make check
       - name: The sources, checked against their pins
@@ -47,6 +51,24 @@ jobs:
           key: sources-${{ hashFiles('sources.yaml') }}
       - name: The dictionaries
         run: make dictionaries
+      - name: Packed as a release would pack them, and listed in the run's summary
+        run: |
+          v=$(git describe --tags --match 'v[0-9]*' --always)
+          echo "V=$v" >> "$GITHUB_ENV"
+          make dist V="$v"
+          {
+            echo "### The dictionaries, $v"
+            echo
+            echo "| dictionary | headwords | other forms | zip | sha256 |"
+            echo "|---|---|---|---|---|"
+            jq -r '.dictionaries[] | "| \(.name) | \(.headwords) | \(.forms) | \((.size / 1e5 | round) / 10) MB | `\(.sha256[:12])` |"' out/dist/dictionaries.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: The packed dictionaries, to try before tagging
+        uses: actions/upload-artifact@v4
+        with:
+          name: soheildict-${{ env.V }}
+          path: out/dist/
+          retention-days: 14
 
   release:
     # On a version tag only, after the checks: the dictionaries with the tag's version, then the GitHub Release.
@@ -66,7 +88,7 @@ jobs:
       - name: The dictionaries and the release's files
         run: |
           make dictionaries
-          make dist V="${GITHUB_REF_NAME#v}"
+          make dist V="${GITHUB_REF_NAME#v}" SOURCES=1
           cat out/dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
       - name: The GitHub Release
         env:
