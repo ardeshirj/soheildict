@@ -57,14 +57,19 @@ func dist(args []string) error {
 			return fmt.Errorf("%s: %w (run make dictionaries)", d.Name, err)
 		}
 		dict.Close()
-		s := c.Sources[d.Source]
+		var from []string
+		for _, n := range d.Sources {
+			s := c.Sources[n]
+			from = append(from, fmt.Sprintf("%s, %s (%s)", s.Name, s.Version, s.URL))
+		}
 		readme := fmt.Sprintf("%s\n\nA StarDict dictionary (%s), from SoheilDict %s: https://github.com/ardeshirj/soheildict\n\n"+
-			"Made from: %s, %s (%s).\nCredit: %s.\nLicence: %s.\n\n"+
+			"Made from: %s.\nCredit: %s.\nLicence: %s.\n\n"+
 			"Changed from the source: converted to StarDict; headwords normalised (Arabic yeh and kaf as Persian, short "+
 			"vowels dropped); markup removed; the meanings of each word gathered in one article.\n",
-			d.Title, d.Lang, *version, s.Name, s.Version, s.URL, d.Credit, d.License)
-		if d.Source == "fawiktionary" && !d.Moein {
-			readme += "Entries naming Moein's, Dehkhoda's or Amid's dictionary as their source are left out.\n"
+			d.Title, d.Lang, *version, strings.Join(from, "; "), d.Credit, d.License)
+		if d.Leaves() {
+			readme += "Entries naming Moein's, Dehkhoda's or Amid's dictionary (or the comprehensive dictionary of " +
+				"Persian synonyms and antonyms) as their source are left out.\n"
 		}
 		zipPath := filepath.Join(*out, d.Name+".zip")
 		if err := pack(zipPath, d.Name, dir, readme); err != nil {
@@ -79,7 +84,7 @@ func dist(args []string) error {
 		}
 		st, _ := os.Stat(zipPath)
 		list = append(list, Listed{Name: d.Name, Title: d.Title, Lang: d.Lang, License: d.License, Credit: d.Credit,
-			Source: s.Name + ", " + s.Version, Version: *version, File: d.Name + ".zip", Size: st.Size(), SHA256: h,
+			Source: strings.Join(from, "; "), Version: *version, File: d.Name + ".zip", Size: st.Size(), SHA256: h,
 			Headwords: dict.Info.WordCount, Forms: dict.Info.SynWordCount})
 		fmt.Printf("%s.zip: %.1f MB, sha256 %s\n", d.Name, float64(st.Size())/1e6, h)
 	}

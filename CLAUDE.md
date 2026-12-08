@@ -21,7 +21,8 @@ whose numbers it reproduces. `README.md` is what it makes and how; `CHANGELOG.md
   words not found to a local file, never committed.
 - **Free sources only,** each pinned in `sources.yaml` (version or dump date, sha256); a new version taken on purpose
   and measured. Never Dehkhoda, Amid, Vajehyab, Abadis or other copies. **Open, the maintainer's decision:** the
-  Persian Wiktionary's entries naming Moein's dictionary are left out (`moein: false`) until the maintainer decides.
+  Persian Wiktionary's entries naming Moein's dictionary, and Wikidata's lexemes citing it or the Persian synonyms and
+  antonyms book, are left out (`moein: false`) until the maintainer decides.
 - **The `farsi` package has no dependencies and a stable API** (ShamsaInk imports it). A change to its rules is
   measured with `make coverage` first; the numbers go in README.md.
 - **Persian in the maintainer's terminal renders reversed:** describe Persian text in English there. In Go sources,

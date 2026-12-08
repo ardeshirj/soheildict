@@ -30,7 +30,7 @@ func build(args []string) error {
 			continue
 		}
 		todo := []Dictionary{d}
-		if *moein && d.Source == "fawiktionary" && !d.Moein {
+		if *moein && d.Leaves() {
 			m := d
 			m.Name, m.Moein = d.Name+"-moein", true
 			m.Title = strings.TrimSuffix(d.Title, ")") + ", with Moein's entries)"
@@ -46,12 +46,14 @@ func build(args []string) error {
 }
 
 func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
-	s := c.Sources[d.Source]
-	path := filepath.Join(*srcDir, s.File)
-	if err := check(path, s.SHA256); err != nil {
-		return fmt.Errorf("%w: run make fetch", err)
+	for _, n := range d.Sources {
+		s := c.Sources[n]
+		if err := check(filepath.Join(*srcDir, s.File), s.SHA256); err != nil {
+			return fmt.Errorf("%w: run make fetch", err)
+		}
 	}
 	fa := strings.HasPrefix(d.Lang, "fa-")
+	lang, glossLang, _ := strings.Cut(d.Lang, "-")
 	key := strings.TrimSpace
 	if fa {
 		key = farsi.Normalize
@@ -77,7 +79,7 @@ func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
 			leave("naming Dehkhoda or Amid", e.Word)
 			return
 		}
-		if slices.Contains(e.Named, "Moein") && !d.Moein {
+		if (slices.Contains(e.Named, "Moein") || slices.Contains(e.Named, "Synonyms")) && !d.Moein {
 			leave("naming Moein", e.Word)
 			return
 		}
@@ -96,26 +98,51 @@ func make1(c *Config, d Dictionary, inflect bool, version, date string) error {
 		m.forms = append(m.forms, strings.TrimSpace(e.Word))
 		m.forms = append(m.forms, e.Forms...)
 	}
-	switch d.Source {
-	case "oewn":
-		if err := source.OEWN(path, add); err != nil {
-			return err
+	var from []string
+	for _, n := range d.Sources {
+		s := c.Sources[n]
+		path := filepath.Join(*srcDir, s.File)
+		from = append(from, s.Name+", "+s.Version)
+		// each meaning names its source, and the work the source took it from when it says (the Academy)
+		label := s.Label[glossLang]
+		sep := ", "
+		if glossLang == "fa" {
+			sep = "، "
 		}
-	case "kaikki":
-		if err := source.Kaikki(path, add); err != nil {
-			return err
+		labelled := func(e source.Entry) {
+			if label != "" {
+				e.Group.Source = strings.Join(slices.DeleteFunc([]string{label, e.Group.Source},
+					func(x string) bool { return x == "" }), sep)
+			}
+			add(e)
 		}
-	case "fawiktionary":
-		if err := source.FaWiktionary(path, add); err != nil {
-			return err
+		var err error
+		reader := s.Reader
+		if reader == "" {
+			reader = n
 		}
-	default:
-		return fmt.Errorf("no reader for source %q", d.Source)
+		switch reader {
+		case "oewn":
+			err = source.OEWN(path, labelled)
+		case "kaikki":
+			err = source.Kaikki(path, lang, labelled)
+		case "fawiktionary":
+			err = source.FaWiktionary(path, labelled)
+		case "wikidata":
+			err = source.Wikidata(path, lang, glossLang, labelled)
+		case "tsv":
+			err = source.TSV(path, labelled)
+		default:
+			err = fmt.Errorf("no reader %q for source %q", reader, n)
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", n, err)
+		}
 	}
 
 	desc := d.Title + ". " + d.Credit + ". Licence: " + d.License + "."
 	if version != "" {
-		desc += " SoheilDict " + version + ", from " + s.Name + ", " + s.Version + "."
+		desc += " SoheilDict " + version + ", from " + strings.Join(from, "; ") + "."
 	}
 	b := stardict.NewBuilder(stardict.Info{Name: d.Title, Website: d.Website, Description: desc, Date: date,
 		Type: "h", Lang: d.Lang, License: d.License, Credit: d.Credit, Author: "SoheilDict"})

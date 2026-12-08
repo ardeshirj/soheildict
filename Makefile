@@ -22,7 +22,7 @@ help: ## List the commands
 fetch: ## The sources (sources.yaml) into out/src, each checked against its sha256
 	$(RUN) fetch
 
-dictionaries: fetch ## The dictionaries into out/dict/NAME/ (StarDict); MOEIN=1 also makes fa-fa with Moein's entries
+dictionaries: fetch ## The dictionaries into out/dict/NAME/ (StarDict); MOEIN=1 also makes each Farsi one with Moein's entries
 	$(RUN) build -version $(VERSION) -date "$(DATE)" $(if $(MOEIN),-moein)
 
 coverage: DOCKER_ARGS = -v "$(BOOKS)":/books:ro

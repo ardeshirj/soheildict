@@ -13,6 +13,7 @@ sources:
     version: 2025 edition
     url: https://github.com/globalwordnet/english-wordnet/releases/download/2025-edition/english-wordnet-2025-json.zip
     file: oewn-2025-json.zip
+    label: {en: Open English WordNet}
     sha256: 7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51
   kaikki:
     name: the English Wiktionary's Persian entries, as wiktextract extracted them (kaikki.org)
@@ -20,17 +21,26 @@ sources:
     version: kaikki.org's extraction, fetched 2026-12-07 (Last-Modified 2026-10-30)
     url: https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl
     file: kaikki-Persian.jsonl
+    label: {en: English Wiktionary}
     sha256: c5fda57f5593fc256570a5e146c4ac5b6b239906aae781eca1d02b2022a03482
   fawiktionary:
     name: the Persian Wiktionary
     version: dump of 2026-12-01
     url: https://dumps.wikimedia.org/fawiktionary/20261201/fawiktionary-20261201-pages-articles.xml.bz2
     file: fawiktionary-20261201-pages-articles.xml.bz2
+    label: {fa: ویکی‌واژه}
     sha256: 0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c
+  wikidata:
+    name: Wikidata's lexemes
+    version: dump of 2026-12-02
+    url: https://dumps.wikimedia.org/wikidatawiki/entities/20261202/wikidata-20261202-lexemes.json.bz2
+    file: wikidata-20261202-lexemes.json.bz2
+    label: {en: Wikidata, fa: ویکی‌داده}
+    sha256: 1f981f63346a834ea161591f2cc295d429da8489847404c0235fc11327b83a27
 
 dictionaries:
   - name: soheildict-en-en
-    source: oewn
+    sources: [oewn]
     title: "SoheilDict English (Open English WordNet 2025)"
     lang: en-en
     license: CC BY 4.0, and the WordNet 3.0 licence for Princeton WordNet's part
@@ -40,25 +50,29 @@ dictionaries:
     website: https://en-word.net/
 
   - name: soheildict-fa-en
-    source: kaikki
-    title: "SoheilDict Persian–English (English Wiktionary)"
+    sources: [kaikki, wikidata]
+    title: "SoheilDict Persian–English (English Wiktionary, Wikidata)"
     lang: fa-en
     license: CC BY-SA 4.0
     credit: >-
-      The English Wiktionary's contributors (en.wiktionary.org), CC BY-SA 4.0; extracted by wiktextract (Tatu
-      Ylonen, "Wiktextract: Wiktionary as Machine-Readable Structured Data", LREC 2022; kaikki.org)
+      The English Wiktionary's contributors (en.wiktionary.org), CC BY-SA 4.0, extracted by wiktextract (Tatu
+      Ylonen, "Wiktextract: Wiktionary as Machine-Readable Structured Data", LREC 2022; kaikki.org); Wikidata's
+      lexemes (wikidata.org), CC0
     website: https://en.wiktionary.org/wiki/Category:Persian_language
+    # Lexemes citing Moein's dictionary or the Persian synonyms and antonyms book (Wikidata's "described by source")
+    # are left out as Moein's Wiktionary entries are; true puts them in.
+    moein: false
 
   - name: soheildict-fa-fa
-    source: fawiktionary
-    title: "SoheilDict Persian (Persian Wiktionary)"
+    sources: [fawiktionary, wikidata]
+    title: "SoheilDict Persian (Persian Wiktionary, Wikidata)"
     lang: fa-fa
     license: CC BY-SA 4.0
     credit: >-
-      The Persian Wiktionary's contributors (fa.wiktionary.org), CC BY-SA 4.0, including the terms approved by the
-      Academy of Persian Language and Literature that they entered
+      The Persian Wiktionary's contributors (fa.wiktionary.org), CC BY-SA 4.0; Wikidata's lexemes (wikidata.org), CC0;
+      including the terms approved by the Academy of Persian Language and Literature that they entered
     website: https://fa.wiktionary.org/
-    # Entries naming Moein's dictionary as their source (a third of the Persian Wiktionary, its common words) are left
-    # out until the maintainer decides (README.md, "Sources"); true puts them in. Entries naming Dehkhoda or Amid are
-    # always left out.
+    # Entries naming Moein's dictionary (or, in Wikidata, the Persian synonyms and antonyms book) as their source are
+    # left out until the maintainer decides (README.md, "Sources"); true puts them in. Entries naming Dehkhoda or Amid
+    # are always left out.
     moein: false

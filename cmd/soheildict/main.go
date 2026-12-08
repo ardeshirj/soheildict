@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -24,15 +25,25 @@ type Config struct {
 	Dictionaries []Dictionary      `yaml:"dictionaries"`
 }
 
-// Source is a source pinned.
+// Source is a source pinned, and how an article names it, by the language of the article's meanings.
 type Source struct {
 	Name, Version, URL, File, SHA256 string
+	Reader                           string // the reader: oewn, kaikki, fawiktionary, wikidata, tsv; by default the source's own name
+	Label                            map[string]string
 }
 
-// Dictionary is one dictionary to make, from one source.
+// Dictionary is one dictionary to make, from one or more sources: each article gives each source's meanings in the
+// order the sources are listed, each naming its source.
 type Dictionary struct {
-	Name, Source, Title, Lang, License, Credit, Website string
-	Moein                                               bool
+	Name, Title, Lang, License, Credit, Website string
+	Sources                                     []string
+	Moein                                       bool
+}
+
+// Leaves reports a dictionary that leaves out entries citing Moein's dictionary (and the synonyms and antonyms
+// book): one made from a source that marks them, without moein: true.
+func (d Dictionary) Leaves() bool {
+	return !d.Moein && (slices.Contains(d.Sources, "fawiktionary") || slices.Contains(d.Sources, "wikidata"))
 }
 
 func loadConfig(path string) (*Config, error) {
@@ -45,8 +56,13 @@ func loadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	for _, d := range c.Dictionaries {
-		if _, ok := c.Sources[d.Source]; !ok {
-			return nil, fmt.Errorf("%s: dictionary %s: no source %q", path, d.Name, d.Source)
+		if len(d.Sources) == 0 {
+			return nil, fmt.Errorf("%s: dictionary %s: no sources", path, d.Name)
+		}
+		for _, n := range d.Sources {
+			if _, ok := c.Sources[n]; !ok {
+				return nil, fmt.Errorf("%s: dictionary %s: no source %q", path, d.Name, n)
+			}
 		}
 	}
 	return &c, nil
@@ -81,6 +97,8 @@ func main() {
 		err = lookup(args)
 	case "dist":
 		err = dist(args)
+	case "wikidata-stats":
+		err = wikidataStats(args)
 	default:
 		flag.Usage()
 		os.Exit(2)
