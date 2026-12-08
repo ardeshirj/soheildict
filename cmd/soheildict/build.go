@@ -25,6 +25,34 @@ func build(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Wikidata's dump, read once for every dictionary made from it
+	wd := map[string][]string{} // the dump's path -> the languages read from it
+	wdSum := map[string]string{}
+	for _, d := range c.Dictionaries {
+		if fs.NArg() > 0 && !slices.Contains(fs.Args(), d.Name) {
+			continue
+		}
+		lang, _, _ := strings.Cut(d.Lang, "-")
+		for _, n := range d.Sources {
+			if s := c.Sources[n]; s.Reader == "wikidata" || (s.Reader == "" && n == "wikidata") {
+				p := filepath.Join(*srcDir, s.File)
+				wdSum[p] = s.SHA256
+				if !slices.Contains(wd[p], lang) {
+					wd[p] = append(wd[p], lang)
+				}
+			}
+		}
+	}
+	for p, langs := range wd {
+		if err := check(p, wdSum[p]); err != nil {
+			return fmt.Errorf("%w: run make fetch", err)
+		}
+		if len(langs) > 0 {
+			if err := source.PreloadWikidata(p, langs); err != nil {
+				return err
+			}
+		}
+	}
 	for _, d := range c.Dictionaries {
 		if fs.NArg() > 0 && !slices.Contains(fs.Args(), d.Name) {
 			continue

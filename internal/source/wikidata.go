@@ -187,7 +187,42 @@ var wdWorks = map[string]string{
 // glossLang as one meaning, the forms' written representations as other forms, the works it cites that the build
 // acts on (wdWorks) as Named.
 func Wikidata(path, lang, glossLang string, each func(Entry)) error {
-	return WikidataLexemes(path, Languages[lang], wikidataEntries(lang, glossLang, each))
+	f := wikidataEntries(lang, glossLang, each)
+	if ls, ok := preloaded[path][lang]; ok {
+		for _, l := range ls {
+			f(l)
+		}
+		return nil
+	}
+	return WikidataLexemes(path, Languages[lang], f)
+}
+
+// preloaded are the lexemes PreloadWikidata kept, by the dump's path and the language's code.
+var preloaded = map[string]map[string][]*Lexeme{}
+
+// PreloadWikidata reads the dump at path once and keeps the lexemes of the languages given (their codes), so that
+// Wikidata, called for each dictionary, does not read the dump again (a pass over it takes minutes).
+func PreloadWikidata(path string, langs []string) error {
+	var items []string
+	for _, lang := range langs {
+		items = append(items, Languages[lang]...)
+	}
+	byLang := map[string][]*Lexeme{}
+	for _, lang := range langs {
+		byLang[lang] = nil
+	}
+	err := WikidataLexemes(path, items, func(l *Lexeme) {
+		for _, lang := range langs {
+			if l.Of(lang) {
+				byLang[lang] = append(byLang[lang], l)
+			}
+		}
+	})
+	if err != nil {
+		return err
+	}
+	preloaded[path] = byLang
+	return nil
 }
 
 // wikidataEntries turns each lexeme of a language into its entry, glossed in glossLang.

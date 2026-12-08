@@ -1,10 +1,9 @@
-# On every push and pull request: no book files in git, then gofmt, go vet and the tests (make check), then the
-# dictionaries built from their pinned sources (make dictionaries: each source checked against its sha256), packed as a
-# release would pack them: the run's summary lists them (headwords, forms, sizes) and its artifact holds them for two
-# weeks, to try before tagging. On a pushed version tag (vX.Y.Z), once both pass, the release job: the dictionaries
-# built again with the tag's version, packed with the sources archive (make dist SOURCES=1) and attached to the GitHub
-# Release with their sha256 and dictionaries.json, its notes the version's entry in CHANGELOG.md. The dictionaries are
-# never committed: they live only on the Releases page.
+# On every push and pull request: no books or built files in git; then the build job: gofmt, go vet and the tests,
+# the dictionaries built from their pinned sources (each checked against its sha256; Wikidata's dump read once for
+# all), and packed as a release packs them: the run's summary lists them, its artifact keeps them two weeks, to try
+# before tagging. On a pushed version tag (vX.Y.Z) the build job packs them with the tag's version and the sources
+# archive, and the release job publishes those very files as the GitHub Release, its notes the version's entry in
+# CHANGELOG.md. The dictionaries are never committed: they live only on the Releases page.
 name: CI
 
 on:
@@ -23,6 +22,7 @@ concurrency:
 
 jobs:
   no-book-files:
+    name: No books or built files in git
     # .gitignore keeps books and built files out, but not a forced add or a renamed folder: this repository is public.
     runs-on: ubuntu-24.04
     steps:
@@ -36,26 +36,45 @@ jobs:
             exit 1
           fi
 
-  check:
+  build:
+    name: Test, build and pack the dictionaries
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0 # git describe: the version in each .ifo and the preview's name
-      - name: gofmt, go vet, the tests
+          fetch-depth: 0 # git describe: the version in each .ifo and the artifact's name
+      - name: Test (gofmt, go vet, go test)
         run: make check
-      - name: The sources, checked against their pins
-        uses: actions/cache@v4
+      - name: Key the sources cache by the pinned files and their sha256
+        id: pins
+        run: echo "key=sources-$(grep -E '^ +(file|sha256):' sources.yaml | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the sources downloaded before
+        uses: actions/cache@v6
         with:
           path: out/src
-          key: sources-${{ hashFiles('sources.yaml') }}
-      - name: The dictionaries
-        run: make dictionaries
-      - name: Packed as a release would pack them, and listed in the run's summary
+          key: ${{ steps.pins.outputs.key }}
+          restore-keys: sources- # an older set: only the sources changed since are downloaded
+      - name: Drop sources no longer pinned
         run: |
-          v=$(git describe --tags --match 'v[0-9]*' --always)
-          echo "V=$v" >> "$GITHUB_ENV"
-          make dist V="$v"
+          mkdir -p out/src
+          pinned=$(sed -n 's/^ *file: *//p' sources.yaml)
+          for f in out/src/*; do
+            [ -e "$f" ] || continue
+            echo "$pinned" | grep -qxF "$(basename "$f")" || { echo "dropping $f"; rm -f "$f"; }
+          done
+      - name: Build the dictionaries (fetch the sources, check their sha256)
+        run: make dictionaries
+      - name: Pack them as a release (on a tag, with its version and the sources archive)
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            v=${GITHUB_REF_NAME#v}
+            make dist V="$v" SOURCES=1
+            echo "ARTIFACT=soheildict-$GITHUB_REF_NAME" >> "$GITHUB_ENV" # the name the release job fetches
+          else
+            v=$(git describe --tags --match 'v[0-9]*' --always)
+            make dist V="$v"
+            echo "ARTIFACT=soheildict-$v" >> "$GITHUB_ENV"
+          fi
           {
             echo "### The dictionaries, $v"
             echo
@@ -63,34 +82,31 @@ jobs:
             echo "|---|---|---|---|---|"
             jq -r '.dictionaries[] | "| \(.name) | \(.headwords) | \(.forms) | \((.size / 1e5 | round) / 10) MB | `\(.sha256[:12])` |"' out/dist/dictionaries.json
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: The packed dictionaries, to try before tagging
-        uses: actions/upload-artifact@v4
+      - name: Keep the packed files, to try before tagging (and for the release job)
+        uses: actions/upload-artifact@v7
         with:
-          name: soheildict-${{ env.V }}
+          name: ${{ env.ARTIFACT }}
           path: out/dist/
           retention-days: 14
 
   release:
-    # On a version tag only, after the checks: the dictionaries with the tag's version, then the GitHub Release.
+    name: Publish the GitHub Release
+    # On a version tag only, once the other jobs pass: the files the build job packed, published as they are.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [no-book-files, check]
+    needs: [no-book-files, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5 # tools/release and CHANGELOG.md, the release's notes
+      - name: Fetch the packed files from the build job
+        uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0 # git describe: the tag's version in each .ifo
-      - uses: actions/cache@v4
-        with:
-          path: out/src
-          key: sources-${{ hashFiles('sources.yaml') }}
-      - name: The dictionaries and the release's files
-        run: |
-          make dictionaries
-          make dist V="${GITHUB_REF_NAME#v}" SOURCES=1
-          cat out/dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
-      - name: The GitHub Release
+          name: soheildict-${{ github.ref_name }}
+          path: out/dist/
+      - name: Publish them, with the version's CHANGELOG entry as notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/release github "${GITHUB_REF_NAME#v}"
+        run: |
+          cat out/dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
+          tools/release github "${GITHUB_REF_NAME#v}"
