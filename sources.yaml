@@ -77,6 +77,6 @@ dictionaries:
       including the terms approved by the Academy of Persian Language and Literature that they entered
     website: https://fa.wiktionary.org/
     # Entries naming Moein's dictionary (or, in Wikidata, the Persian synonyms and antonyms book) as their source are
-    # left out until the maintainer decides (README.md, "Sources"); true puts them in. Entries naming Dehkhoda or Amid
+    # left out until the maintainer decides (README.md, "Left out"); true puts them in. Entries naming Dehkhoda or Amid
     # are always left out.
     moein: false
