@@ -13,11 +13,14 @@ each [release](https://github.com/ardeshirj/soheildict/releases), one zip per di
 
 ## The dictionaries
 
-| dictionary | words, articles' language | licence | headwords | other forms (`.syn`) | zip |
-|---|---|---|---|---|---|
-| `soheildict-fa-fa` | Persian, in Persian | CC BY-SA 4.0 | 52,916 | 153,295 | 3.7 MB |
-| `soheildict-fa-en` | Persian, in English | CC BY-SA 4.0 | 27,861 | 163,053 | 1.3 MB |
-| `soheildict-en-en` | English, in English | CC BY 4.0, and the WordNet 3.0 licence | 142,169 | 47,854 | 8.7 MB |
+| dictionary | words, articles' language | sources, in order | licence | headwords | other forms (`.syn`) | zip | a book's words found |
+|---|---|---|---|---|---|---|---|
+| `soheildict-fa-fa` | Persian, in Persian | Persian Wiktionary, Wikidata | CC BY-SA 4.0 | 52,916 | 153,295 | 3.7 MB | 65–72% taken apart |
+| `soheildict-fa-en` | Persian, in English | English Wiktionary (its Persian entries), Wikidata | CC BY-SA 4.0 | 27,861 | 163,053 | 1.3 MB | 90–97% taken apart |
+| `soheildict-en-en` | English, in English | Open English WordNet, Wikidata | CC BY 4.0, and the WordNet 3.0 licence (Wikidata's part CC0) | 142,169 | 47,854 | 8.7 MB | 97–98% |
+
+Words found: of FarsiEPUB's books and of six English novels (below, "Coverage"); "taken apart": a word also looked
+up without its endings and prefixes, as ShamsaInk does.
 
 **Each dictionary's sources,** in the order their meanings appear in an article:
 
