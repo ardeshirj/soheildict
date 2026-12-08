@@ -24,7 +24,9 @@ func coverage(args []string) error {
 	fs := flag.NewFlagSet("coverage", flag.ExitOnError)
 	missing := fs.String("missing", "", "write the words -of does not find to this HTML file (local only)")
 	of := fs.String("of", "soheildict-fa-fa", "the dictionary -missing is about")
+	langFlag := fs.String("lang", "fa", "the books' language: fa, or en (English books, the en- dictionaries)")
 	fs.Parse(args)
+	en := *langFlag == "en"
 	if fs.NArg() == 0 {
 		return fmt.Errorf("coverage BOOK.epub ...")
 	}
@@ -40,19 +42,26 @@ func coverage(args []string) error {
 			return err
 		}
 		defer d.Close()
-		if strings.HasPrefix(d.Info.Lang, "fa-") {
+		if strings.HasPrefix(d.Info.Lang, *langFlag+"-") {
 			dicts = append(dicts, dict{strings.TrimSuffix(filepath.Base(p), ".ifo"), d})
 		}
 	}
 	slices.SortFunc(dicts, func(a, b dict) int { return strings.Compare(a.name, b.name) })
 	if len(dicts) == 0 {
-		return fmt.Errorf("no Farsi dictionary in %s: run make dictionaries", *dictDir)
+		return fmt.Errorf("no %s- dictionary in %s: run make dictionaries", *langFlag, *dictDir)
+	}
+	candidates, names := farsi.Candidates, "exact, zwnj, affixes"
+	if en {
+		candidates, names = englishCandidates, "as written, lower case"
 	}
 	var miss strings.Builder
 	levels := []farsi.Level{farsi.Exact, farsi.Joined, farsi.Affixes}
-	fmt.Printf("%s: words found / distinct words found, by level (%s)\n", *dictDir, "exact, zwnj, affixes")
+	if en {
+		levels = levels[:2]
+	}
+	fmt.Printf("%s: words found / distinct words found, by level (%s)\n", *dictDir, names)
 	for _, book := range fs.Args() {
-		count, err := bookWords(book)
+		count, err := bookWords(book, en)
 		if err != nil {
 			return fmt.Errorf("%s: %w", book, err)
 		}
@@ -73,14 +82,14 @@ func coverage(args []string) error {
 			d := dd.d
 			at := map[string]farsi.Level{} // word -> the level it is first found at
 			for _, w := range words {
-				for _, c := range farsi.Candidates(w) {
+				for _, c := range candidates(w) {
 					if len(d.Find(c.Word)) > 0 {
 						at[w] = c.Level
 						break
 					}
 				}
 			}
-			row := fmt.Sprintf("  %-24s", dd.name)
+			row := fmt.Sprintf("  %-40s", dd.name)
 			for _, l := range levels {
 				t, n := 0, 0
 				for w, fl := range at {
@@ -89,7 +98,11 @@ func coverage(args []string) error {
 						n++
 					}
 				}
-				row += fmt.Sprintf("  %s %5.1f%% / %5.1f%%", l, 100*float64(t)/float64(tokens), 100*float64(n)/float64(len(count)))
+				name := l.String()
+				if en {
+					name = []string{"written", "lower"}[l]
+				}
+				row += fmt.Sprintf("  %s %5.1f%% / %5.1f%%", name, 100*float64(t)/float64(tokens), 100*float64(n)/float64(len(count)))
 			}
 			fmt.Println(row)
 			if dd.name == *of && *missing != "" {
@@ -119,8 +132,20 @@ var (
 	pageRe = regexp.MustCompile(`\.x?html?$`)
 )
 
-// bookWords counts an EPUB's Farsi words (farsi.Words) in its (X)HTML files.
-func bookWords(path string) (map[string]int, error) {
+var englishRe = regexp.MustCompile(`[A-Za-z]+(?:['’][A-Za-z]+)*`)
+
+// englishCandidates are an English word as written, then in lower case (a capital at a sentence's start), at the
+// first two levels.
+func englishCandidates(w string) []farsi.Candidate {
+	c := []farsi.Candidate{{Word: w, Level: farsi.Exact}}
+	if l := strings.ToLower(w); l != w {
+		c = append(c, farsi.Candidate{Word: l, Level: farsi.Joined})
+	}
+	return c
+}
+
+// bookWords counts an EPUB's Farsi words (farsi.Words) in its (X)HTML files, or its English words when en.
+func bookWords(path string, en bool) (map[string]int, error) {
 	z, err := zip.OpenReader(path)
 	if err != nil {
 		return nil, err
@@ -142,7 +167,11 @@ func bookWords(path string) (map[string]int, error) {
 		}
 		t := headRe.ReplaceAllString(string(b), " ")
 		t = html.UnescapeString(tagRe.ReplaceAllString(t, " "))
-		for _, w := range farsi.Words(t) {
+		words := farsi.Words(t)
+		if en {
+			words = englishRe.FindAllString(strings.ReplaceAll(t, "’", "'"), -1)
+		}
+		for _, w := range words {
 			count[w]++
 		}
 	}
