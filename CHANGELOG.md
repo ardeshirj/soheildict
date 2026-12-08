@@ -4,14 +4,15 @@ SoheilDict's versions, newest first. A version is a git tag `vX.Y.Z`; pushing on
 them on GitHub's Releases page. A version's section here is its release's notes. How versions are numbered and
 released is at the end, under "Versions and releases".
 
-## 0.1.0 (not released yet)
-- **Three dictionaries, as StarDict:** `soheildict-en-en` (Open English WordNet 2025, then Wikidata's English
-  lexemes for the words it lacks, 142,169 headwords: 97–98% of six English novels' words found, against 54–57% from
-  Open English WordNet alone),
-  `soheildict-fa-en` (the English Wiktionary's Persian entries, then Wikidata's Persian lexemes glossed in English,
-  27,861), `soheildict-fa-fa` (the Persian Wiktionary, then Wikidata's Persian lexemes glossed in Persian, 52,916).
-  Each article names each meaning's source; each dictionary has its licence and credit in its `.ifo` and a
-  README.txt. Left out: the entries and lexemes naming Moein's dictionary or the synonyms and antonyms book (until the
+## 0.1.0 (2026-12-07)
+- **Three dictionaries, as StarDict,** each article naming each meaning's source, each dictionary with its licence
+  and credit in its `.ifo` and a README.txt:
+  - `soheildict-fa-fa`: the Persian Wiktionary, then Wikidata's Persian lexemes glossed in Persian (52,916 headwords).
+  - `soheildict-fa-en`: the English Wiktionary's Persian entries, then Wikidata's Persian lexemes glossed in English
+    (27,861).
+  - `soheildict-en-en`: Open English WordNet 2025, then Wikidata's English lexemes for the words it lacks (142,169):
+    97–98% of six English novels' words found, against 54–57% from Open English WordNet alone.
+- **Left out:** the entries and lexemes naming Moein's dictionary or the synonyms and antonyms book (until the
   maintainer decides), and those naming Dehkhoda's or Amid's.
 - **The sources archive with each release** (`soheildict-sources.tar.gz`): the pinned sources, which `make fetch` falls
   back to when their own addresses are gone. CI packs the dictionaries on every push, to try before tagging.
